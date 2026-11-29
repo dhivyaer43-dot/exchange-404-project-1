@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exchange 404 · The Night Line</title>
+<style>
+:root{--cabinet:#12090c;--lettering:#f1e6d6;--ink:#ff5c61;--phosphor:#9dff7a;--panel:#1d1115}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--cabinet);color:var(--lettering)}
+body{font-family:Georgia,"Times New Roman",serif;line-height:1.6;min-height:100vh;background:radial-gradient(ellipse at 20% 0%,#24121a 0%,var(--cabinet) 60%)}
+.wrap{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+.status{font-family:"Courier New",monospace;color:var(--ink);margin:0 0 8px}
+.title{font-size:clamp(2rem,7vw,3.2rem);line-height:1.1;margin:0 0 16px;font-weight:700}
+.lede{max-width:60ch;margin:0 0 20px;font-size:1.1rem}
+.path{font-family:"Courier New",monospace;color:var(--phosphor);word-break:break-all}
+a{color:var(--phosphor)}
+.home{display:inline-block;padding:12px 18px;border:2px solid var(--phosphor);color:var(--phosphor);text-decoration:none;font-weight:700;border-radius:4px}
+.home:hover,.home:focus-visible{background:var(--phosphor);color:var(--cabinet)}
+.home.big{margin-top:12px}
+:focus-visible{outline:3px solid var(--lettering);outline-offset:3px}
+.booth{display:flex;flex-wrap:wrap;gap:28px;margin-top:40px;align-items:center}
+.note{flex:1 1 200px;background:var(--lettering);color:#2a1a1a;padding:16px 18px;transform:rotate(-1.5deg);border-radius:2px}
+.note p{margin:0 0 8px}
+.note .red{color:#b3202a;font-weight:700;font-style:italic;margin:0}
+.dialbox{flex:0 0 auto;margin:0 auto;text-align:center}
+.dial{position:relative;width:300px;height:300px;border-radius:50%;background:var(--panel);border:6px solid var(--lettering)}
+.ring{position:absolute;inset:6px;border-radius:50%;border:2px dashed rgba(241,230,214,.35);transition:transform .45s ease}
+.hole{position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid var(--lettering);background:var(--cabinet);color:var(--lettering);font:700 1.1rem "Courier New",monospace;cursor:pointer}
+.hole:hover:not(:disabled),.hole:focus-visible{background:var(--ink);color:var(--cabinet)}
+.hole:disabled{opacity:.4;cursor:default}
+.hub{position:absolute;top:50%;left:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;background:var(--cabinet);border:2px solid var(--phosphor);color:var(--phosphor);font:700 1.3rem "Courier New",monospace;letter-spacing:.1em}
+.hang{margin-top:16px;background:none;color:var(--lettering);border:2px solid var(--lettering);padding:10px 18px;border-radius:4px;font:inherit;cursor:pointer}
+.hang:hover{background:var(--lettering);color:var(--cabinet)}
+.line{min-height:3.2em;margin:28px 0 0;font-family:"Courier New",monospace;color:var(--phosphor)}
+.hint{font-family:"Courier New",monospace;color:var(--ink)}
+.log{margin-top:20px;border-left:4px solid var(--ink);padding-left:18px}
+.log p{margin:0 0 12px;font-size:1.15rem;opacity:0;animation:show .8s ease forwards}
+@keyframes show{to{opacity:1}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.ring{transition:none}.log p{animation:none;opacity:1}}
+@media (max-width:380px){.dial{width:270px;height:270px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="status">HTTP 404 · Exchange closed</p>
+    <h1 class="title">Nobody picks up at this address.</h1>
+    <p class="lede">The page <code class="path" id="path"></code> does not exist on this site. The old telephone exchange that once connected it is shut, but one operator still answers the night line. You can leave any time with the link below.</p>
+    <a class="home" href="/">Go to the home page</a>
+  </header>
+
+  <section class="booth" aria-label="Telephone exchange">
+    <aside class="note">
+      <p>Left on the wall, in red pencil:</p>
+      <p class="red">Subscriber 404 still answers. Dial it. Do not let it ring out.</p>
+    </aside>
+    <div class="dialbox">
+      <div class="dial" id="dial" role="group" aria-label="Rotary dial">
+        <div class="ring" id="ring" aria-hidden="true"></div>
+        <div class="hub" id="hub" aria-hidden="true">···</div>
+      </div>
+      <button class="hang" id="hang" type="button">Hang up</button>
+    </div>
+  </section>
+
+  <p class="line" id="msg" role="status" aria-live="polite">Dial a 3 digit number using the dial above. The note on the wall may help.</p>
+  <p class="hint" id="hint" hidden>Hint unlocked: 4 · 0 · 4</p>
+
+  <section class="log" id="log" hidden aria-label="Final broadcast from the night operator"></section>
+</main>
+
+<script>
+(function () {
+  var FINAL = [
+    "Night log, 03:17. Exchange closing.",
+    "Every subscriber has been disconnected except one.",
+    "If you are reading this, a wrong turn brought you here. That is allowed.",
+    "The page you dialed was taken down. Nobody was careless. It just went quiet.",
+    "The line to Home is still open. Take it."
+  ];
+  var WRONG = [
+    "The number you have dialed is not in service.",
+    "All lines are busy. Hang up and try again.",
+    "No answer. The exchange has been closed for years.",
+    "That number was disconnected. Try the one written on the note."
+  ];
+  var DIGITS = [1,2,3,4,5,6,7,8,9,0];
+  var dialed = "", connected = false, wrongIdx = 0, timer = null;
+  var $ = function (id) { return document.getElementById(id); };
+  $("path").textContent = location.pathname;
+
+  var dial = $("dial"), holes = [];
+  DIGITS.forEach(function (n, i) {
+    var a = -60 - i * 30;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "hole"; b.textContent = n;
+    b.setAttribute("aria-label", "Dial " + n);
+    b.style.transform = "rotate(" + a + "deg) translateX(104px) rotate(" + (-a) + "deg)";
+    b.addEventListener("click", function () { press(n, i); });
+    dial.appendChild(b); holes.push(b);
+  });
+
+  function press(n, i) {
+    if (connected || dialed.length >= 3) return;
+    $("ring").style.transform = "rotate(" + (i * 30 + 60) + "deg)";
+    clearTimeout(timer);
+    timer = setTimeout(function () { $("ring").style.transform = "rotate(0deg)"; }, 450);
+    dialed += n;
+    $("hub").textContent = (dialed + "···").slice(0, 3);
+    if (dialed.length < 3) { $("msg").textContent = "Dialing " + dialed; return; }
+    if (dialed === "404") {
+      connected = true;
+      holes.forEach(function (h) { h.disabled = true; });
+      $("msg").textContent = "Connected. The Night Operator is on the line.";
+      var log = $("log"); log.innerHTML = "";
+      FINAL.forEach(function (t, k) {
+        var p = document.createElement("p"); p.textContent = t;
+        p.style.animationDelay = (k * 0.9) + "s"; log.appendChild(p);
+      });
+      var a = document.createElement("a");
+      a.className = "home big"; a.href = "/"; a.textContent = "Take the line home";
+      log.appendChild(a); log.hidden = false;
+    } else if (dialed === "000") {
+      $("hint").hidden = false;
+      $("msg").textContent = "Operator: \"Nobody dials 000 for fun. The note on the wall is honest. Dial 4, 0, 4.\"";
+    } else {
+      $("msg").textContent = WRONG[wrongIdx++ % WRONG.length];
+    }
+  }
+
+  $("hang").addEventListener("click", function () {
+    dialed = ""; connected = false;
+    $("hub").textContent = "···";
+    $("log").hidden = true; $("hint").hidden = true;
+    holes.forEach(function (h) { h.disabled = false; });
+    $("msg").textContent = "Receiver down. Dial a 3 digit number to try again.";
+  });
+})();
+</script>
+</body>
+</html>
